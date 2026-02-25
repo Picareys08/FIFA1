@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>FIFA 2D: El Clásico - Messi vs Cristiano</title>
+    <style>
+        body { background: #1a1a1a; color: white; font-family: 'Segoe UI', sans-serif; margin: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Marcador Superior */
+        #ui { background: rgba(0,0,0,0.9); width: 100%; padding: 15px; display: flex; justify-content: space-around; align-items: center; border-bottom: 4px solid #edbb00; box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 10; }
+        .score-box { text-align: center; }
+        .score { font-size: 40px; font-weight: bold; }
+        #anuncio { color: #ffeb3b; font-size: 1.2rem; font-weight: bold; text-transform: uppercase; }
+
+        /* Campo de Juego */
+        #campo { 
+            position: relative; width: 95vw; height: 70vh; background: #2e7d32; 
+            border: 5px solid white; margin-top: 15px; overflow: hidden;
+            background-image: repeating-linear-gradient(90deg, #2e7d32, #2e7d32 10%, #388e3c 10%, #388e3c 20%);
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.2);
+        }
+        .linea-central { position: absolute; left: 50%; height: 100%; width: 2px; background: white; }
+        .circulo { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); }
+
+        /* Jugadores y Balón */
+        .actor { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; transition: transform 0.05s linear; }
+        #messi { width: 55px; height: 55px; background: #a50044; border-radius: 50%; border: 3px solid #edbb00; font-size: 30px; z-index: 5; }
+        #cristiano { width: 55px; height: 55px; background: white; border-radius: 50%; border: 3px solid #004d98; color: black; font-size: 30px; z-index: 5; }
+        #balon { width: 28px; height: 28px; background: white; border-radius: 50%; font-size: 20px; z-index: 4; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+
+        /* Porteros y Entrenadores */
+        .portero-fijo { position: absolute; top: 50%; transform: translateY(-50%); font-size: 45px; text-align: center; opacity: 0.9; }
+        .coach { position: absolute; top: -10px; background: #333; padding: 5px 15px; border-radius: 20px; font-size: 13px; border: 1px solid #edbb00; }
+
+        /* INTERFAZ DE PENALTI (Vista Portería) */
+        #pantalla-penalti { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.95); z-index: 1000; flex-direction: column; align-items: center; justify-content: center; 
+        }
+        .porteria-frontal { 
+            width: 600px; height: 300px; border: 10px solid white; border-bottom: none; 
+            position: relative; background: linear-gradient(to bottom, #2e7d32, #388e3c);
+            box-shadow: 0 0 50px rgba(255,255,255,0.2);
+        }
+        #terstegen-p { position: absolute; bottom: 10px; left: 45%; font-size: 100px; transition: all 0.4s ease-out; }
+        .btn-p { padding: 15px 35px; margin: 10px; font-size: 20px; cursor: pointer; border-radius: 8px; border: none; font-weight: bold; background: #eee; transition: 0.2s; }
+        .btn-p:hover { background: #edbb00; transform: scale(1.1); }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div class="score-box">BAR <span id="s-bar" class="score">0</span></div>
+        <div id="anuncio">¡Usa WASD y Flechas! <br> <small>Pulsa "P" para Penalti (Madrid)</small></div>
+        <div class="score-box">MAD <span id="s-mad" class="score">0</span></div>
+    </div>
+
+    <div id="campo">
+        <div class="linea-central"></div>
+        <div class="circulo"></div>
+        
+        <div id="courtois" class="portero-fijo" style="left: 15px;">🧤<br><small>Courtois</small></div>
+        <div id="terstegen" class="portero-fijo" style="right: 15px;">🧤<br><small>Ter Stegen</small></div>
+
+        <div id="messi" class="actor">🔟</div>
+        <div id="cristiano" class="actor">7️⃣</div>
+        <div id="balon" class="actor">⚽</div>
+
+        <div class="coach" style="left: 50px;">👨‍💼 Xavi: "¡Tiquitaca!"</div>
+        <div class="coach" style="right: 50px;">👨‍💼 Ancelotti: "¡A la contra!"</div>
+    </div>
+
+    <div id="pantalla-penalti">
+        <h1 style="color: #edbb00; text-shadow: 2px 2px #000;">PENALTI PARA EL MADRID</h1>
+        <div class="porteria-frontal">
+            <div id="terstegen-p">🧤</div>
+        </div>
+        <div style="margin-top: 30px;">
+            <button class="btn-p" onclick="disparar('izq')">IZQUIERDA</button>
+            <button class="btn-p" onclick="disparar('medio')">MEDIO</button>
+            <button class="btn-p" onclick="disparar('der')">DERECHA</button>
+        </div>
+        <p id="p-resultado" style="font-size: 24px; margin-top: 20px; font-weight: bold;"></p>
+    </div>
+
+    <script>
+        const m = document.getElementById('messi'), c = document.getElementById('cristiano'), b = document.getElementById('balon');
+        const sBar = document.getElementById('s-bar'), sMad = document.getElementById('s-mad'), anuncio = document.getElementById('anuncio');
+        const pModal = document.getElementById('pantalla-penalti'), tsP = document.getElementById('terstegen-p');
+
+        let pM = { x: 200, y: 250 }, pC = { x: 850, y: 250 }, pB = { x: 550, y: 300 };
+        let vB = { x: 0, y: 0 }, goles = { bar: 0, mad: 0 }, keys = {};
+
+        window.onkeydown = e => { 
+            keys[e.key.toLowerCase()] = true; 
+            if(e.key.toLowerCase() === 'p') pModal.style.display = 'flex';
+        };
+        window.onkeyup = e => keys[e.key.toLowerCase()] = false;
+
+        function disparar(lado) {
+            const opciones = ['izq', 'medio', 'der'];
+            const ladoGK = opciones[Math.floor(Math.random() * 3)];
+            
+            // Movimiento del portero
+            if(ladoGK === 'izq') tsP.style.left = '5%';
+            if(ladoGK === 'medio') tsP.style.left = '45%';
+            if(ladoGK === 'der') tsP.style.left = '80%';
+
+            setTimeout(() => {
+                if(lado === ladoGK) {
+                    document.getElementById('p-resultado').innerText = "❌ ¡TER STEGEN LA PARÓ!";
+                    document.getElementById('p-resultado').style.color = "red";
+                } else {
+                    document.getElementById('p-resultado').innerText = "⚽ ¡GOOOOOL DE CRISTIANO!";
+                    document.getElementById('p-resultado').style.color = "lime";
+                    goles.mad++;
+                    sMad.innerText = goles.mad;
+                }
+                
+                setTimeout(() => {
+                    pModal.style.display = 'none';
+                    tsP.style.left = '45%';
+                    document.getElementById('p-resultado').innerText = "";
+                    resetPos();
+                }, 1500);
+            }, 300);
+        }
+
+        function resetPos() {
+            pM = { x: 200, y: 250 }; pC = { x: 850, y: 250 }; pB = { x: 550, y: 300 };
+            vB = { x: 0, y: 0 };
+        }
+
+        function gameLoop() {
+            const vel = 7;
+            const h = campo.clientHeight, w = campo.clientWidth;
+
+            // Movimiento Messi (WASD)
+            if (keys['w'] && pM.y > 30) pM.y -= vel;
+            if (keys['s'] && pM.y < h - 30) pM.y += vel;
+            if (keys['a'] && pM.x > 30) pM.x -= vel;
+            if (keys['d'] && pM.x < w - 30) pM.x += vel;
+
+            // Movimiento Cristiano (Flechas)
+            if (keys['arrowup'] && pC.y > 30) pC.y -= vel;
+            if (keys['arrowdown'] && pC.y < h - 30) pC.y += vel;
+            if (keys['arrowleft'] && pC.x > 30) pC.x -= vel;
+            if (keys['arrowright'] && pC.x < w - 30) pC.x += vel;
+
+            // Física Balón
+            pB.x += vB.x; pB.y += vB.y;
+            vB.x *= 0.97; vB.y *= 0.97;
+
+            // Colisiones (Patear balón)
+            [pM, pC].forEach((p, i) => {
+                let dx = pB.x - p.x, dy = pB.y - p.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 45) {
+                    vB.x = dx * 0.5; vB.y = dy * 0.5;
+                    // Regla de falta
+                    if(i === 1 && dist < 30) anuncio.innerText = "🚩 ¡FALTA! El Madrid recupera";
+                }
+            });
+
+            // Regla Fuera de Juego (Messi muy adelantado solo)
+            if(pM.x > w * 0.85 && pC.x < w * 0.5) {
+                anuncio.innerText = "🚩 FUERA DE JUEGO (BARÇA)";
+            }
+
+            // Goles
+            if (pB.x > w - 40 && Math.abs(pB.y - h/2) < 100) { goles.bar++; sBar.innerText = goles.bar; resetPos(); anuncio.innerText = "⚽ ¡GOL DEL BARÇA!"; }
+            if (pB.x < 40 && Math.abs(pB.y - h/2) < 100) { goles.mad++; sMad.innerText = goles.mad; resetPos(); anuncio.innerText = "⚽ ¡GOL DEL MADRID!"; }
+
+            // Rebotes
+            if (pB.y < 0 || pB.y > h - 30) vB.y *= -1;
+            if (pB.x < 0 || pB.x > w - 30) vB.x *= -1;
+
+            m.style.transform = `translate(${pM.x}px, ${pM.y}px)`;
+            c.style.transform = `translate(${pC.x}px, ${pC.y}px)`;
+            b.style.transform = `translate(${pB.x}px, ${pB.y}px)`;
+            requestAnimationFrame(gameLoop);
+        }
+        gameLoop();
+    </script>
+</body>
+</html>
